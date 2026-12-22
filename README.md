@@ -1,208 +1,94 @@
 # API REST para Gerenciamento de Produtos
 
-API REST desenvolvida com Java e Spring Boot para gerenciamento de produtos, disponibilizando operações de criação, consulta, atualização e exclusão.
-
-O projeto também demonstra práticas comuns no desenvolvimento de APIs REST, incluindo validação, tratamento global de exceções, cache, documentação OpenAPI, monitoramento, persistência com PostgreSQL, versionamento do banco de dados e execução em containers.
-
-## Funcionalidades
-
-- Cadastro de produtos
-- Listagem de produtos
-- Consulta de produto por ID
-- Atualização de produto
-- Exclusão de produto
-- Validação dos dados de entrada
-- Tratamento global de exceções com `@RestControllerAdvice`
-- Cache local
-- Logging
-- Documentação interativa com Swagger/OpenAPI
-- Monitoramento com Spring Boot Actuator
-- Persistência com PostgreSQL
-- Versionamento de banco de dados com Flyway
-- Execução com Docker Compose
+API REST de cadastro, consulta, atualização e exclusão de produtos, desenvolvida com Java 21 e Spring Boot.
 
 ## Tecnologias
 
-- Java 21+
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- PostgreSQL
-- Flyway
-- Spring Boot Actuator
-- Swagger/OpenAPI
-- Lombok
-- Maven
-- Docker
-- Docker Compose
+Java 21, Spring Boot 3.4.3, Spring Web, Spring Data JPA, Bean Validation, PostgreSQL, Flyway, Actuator, Springdoc OpenAPI, Maven, Docker Compose, JUnit, Mockito e Testcontainers.
 
 ## Requisitos
 
-- Java 21+
-- Maven
-- Docker e Docker Compose
-- PostgreSQL, caso a aplicação seja executada sem Docker
+- JDK 21.
+- Docker Engine e Docker Compose v2 para execução integrada e testes de integração.
+- Maven Wrapper incluído no repositório.
 
-## Executando o projeto
+## Execução com Docker Compose
 
-Clone o repositório:
+Crie a configuração local e substitua a senha de exemplo por uma senha forte:
 
-```bash
-git clone https://github.com/bispobr/spring-java-crud.git
-cd spring-java-crud
-```
+    cp .env.example .env
 
-Configure o `application.properties` de acordo com o ambiente utilizado e informe as configurações necessárias para conexão com o PostgreSQL.
+O arquivo .env é ignorado pelo Git e não deve ser versionado.
 
-Execute a aplicação com Maven:
+Empacote e inicie os serviços:
 
-```bash
-mvn spring-boot:run
-```
+    ./mvnw clean package
+    docker compose up --build
 
-A API estará disponível em:
+O Compose aguarda o healthcheck do PostgreSQL antes de iniciar a aplicação. A API ficará disponível em http://localhost:8080.
 
-```text
-http://localhost:8080
-```
+Para encerrar:
 
-## Swagger / OpenAPI
+    docker compose down
 
-Com a aplicação em execução, acesse a documentação interativa:
+Os dados permanecem no volume nomeado. Use docker compose down -v somente quando a remoção dos dados persistidos for intencional.
 
-```text
-http://localhost:8080/swagger-ui/index.html
-```
+## Execução local
 
-## Actuator
+Configure as variáveis de ambiente DB_URL, DB_USERNAME e DB_PASSWORD. A URL padrão é jdbc:postgresql://localhost:5432/produto; o usuário padrão é postgres e a senha deve ser definida no ambiente.
 
-Endpoint de saúde da aplicação:
+Execute:
 
-```text
-http://localhost:8080/actuator/health
-```
+    ./mvnw spring-boot:run
 
-## API Endpoints
+O schema é gerenciado pelo Flyway durante a inicialização.
 
-### Criar produto
+## API
 
-```http
-POST /produto
-Content-Type: application/json
-```
+Base URL: http://localhost:8080
 
-Exemplo:
+| Método | Endpoint | Sucesso | Descrição |
+|---|---|---:|---|
+| GET | /produto?page=0&size=20 | 200 | Lista produtos paginados; tamanho máximo 100 |
+| GET | /produto/{id} | 200 | Consulta produto por ID |
+| POST | /produto | 201 | Cria produto e retorna o cabeçalho Location |
+| PUT | /produto/{id} | 200 | Atualiza produto existente |
+| DELETE | /produto/{id} | 204 | Exclui produto sem corpo de resposta |
 
-```json
-{
-  "nome": "Notebook",
-  "preco": 3500
-}
-```
+A listagem é ordenada por nome em ordem crescente. O tamanho padrão é 20 registros por página. O parâmetro page deve ser não negativo; size deve estar entre 1 e 100.
 
-| Parâmetro | Tipo | Descrição |
-|---|---|---|
-| `nome` | `String` | Nome do produto. |
-| `preco` | `Integer` | Preço do produto. |
+Exemplo de criação:
 
-### Listar produtos
+    POST /produto
+    Content-Type: application/json
 
-```http
-GET /produto
-```
+    {
+      "nome": "Notebook",
+      "preco": 3500
+    }
 
-Retorna todos os produtos cadastrados.
+Erros inesperados retornam uma mensagem genérica e um identificador de correlação. Os detalhes técnicos permanecem nos logs do servidor.
 
-### Buscar produto por ID
+## OpenAPI e monitoramento
 
-```http
-GET /produto/{id}
-```
+- Swagger UI: /swagger-ui/index.html
+- OpenAPI: /v3/api-docs
+- Health check do Actuator: /actuator/health
 
-Retorna o produto correspondente ao ID informado.
-
-### Atualizar produto
-
-```http
-PUT /produto/{id}
-Content-Type: application/json
-```
-
-Exemplo:
-
-```json
-{
-  "nome": "Notebook atualizado",
-  "preco": 3800
-}
-```
-
-| Parâmetro | Tipo | Descrição |
-|---|---|---|
-| `id` | `String` | Identificador do produto. |
-| `nome` | `String` | Nome do produto. |
-| `preco` | `Integer` | Preço do produto. |
-
-### Excluir produto
-
-```http
-DELETE /produto/{id}
-```
-
-Remove o produto correspondente ao ID informado.
-
-## Banco de dados
-
-A aplicação utiliza PostgreSQL como banco de dados relacional.
-
-As alterações do schema são gerenciadas pelo Flyway por meio de migrations versionadas.
-
-## Cache
-
-O projeto utiliza cache local para reduzir consultas repetidas, conforme a implementação da aplicação.
-
-## Docker
-
-Para executar a aplicação utilizando Docker Compose:
-
-```bash
-mvn clean package
-docker-compose up --build
-```
-
-Os serviços necessários serão iniciados conforme a configuração do `docker-compose.yml`.
+Somente o endpoint health é exposto pelo Actuator, sem detalhes internos de saúde. Métricas e demais endpoints de gerenciamento não são publicados pela configuração padrão.
 
 ## Testes
 
-Execute os testes automatizados com:
+Testes unitários e de controller:
 
-```bash
-mvn test
-```
+    ./mvnw test
 
-## Fluxo simplificado
+O teste ProdutoPostgresIntegrationTest utiliza Testcontainers e requer Docker disponível:
 
-```text
-Cliente
-   │
-   ▼
-API REST
-   │
-   ▼
-Validação
-   │
-   ▼
-Serviço
-   │
-   ├── Cache
-   │
-   ▼
-Persistência JPA
-   │
-   ▼
-PostgreSQL
-```
+    ./mvnw -Dtest=ProdutoPostgresIntegrationTest test
 
-## Status
+A validação formal e as evidências dos testes serão registradas na Etapa 06 — Testes e Validação.
 
-Projeto desenvolvido para praticar a construção de APIs REST com Spring Boot, incluindo CRUD, persistência com PostgreSQL, Flyway, cache, validação, tratamento de exceções, documentação OpenAPI, monitoramento e execução em containers.
+## Estrutura
+
+A aplicação mantém separação entre controllers, serviços, repositórios, domínio, DTOs, mapeamento e tratamento global de exceções.

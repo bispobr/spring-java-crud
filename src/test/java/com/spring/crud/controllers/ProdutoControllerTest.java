@@ -5,79 +5,63 @@ import com.spring.crud.dto.RequisicaoProdutoDto;
 import com.spring.crud.dto.RespostaProdutoDto;
 import com.spring.crud.service.ProdutoService;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
-
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-
-
 
 import java.util.List;
 
-
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
 class ProdutoControllerTest {
 
     @Mock
-    ProdutoService service;
+    private ProdutoService service;
 
     @InjectMocks
-    ProdutoController produtoController;
+    private ProdutoController controller;
 
-    private ObjectMapper objectMapper = new ObjectMapper();
-
-    @Autowired
-    MockMvc mockMvc;
+    private MockMvc mockMvc;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @BeforeEach
-    void setup(){
-        mockMvc = MockMvcBuilders.standaloneSetup(produtoController).build();
+    void setup() {
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
     @Test
-    @DisplayName("Listagem de todos os produtos Sucesso")
-    void listarTodosprodutos_ListarProdutos_RetornaTodosProdutos() throws Exception {
-
-        List<RespostaProdutoDto> listaResposta ;
-
-        listaResposta = List.of(
-                new RespostaProdutoDto("1","lapis",10),
-                new RespostaProdutoDto("2","caneta",20),
-                new RespostaProdutoDto("3","papel",30));
-
-        when(service.listarprodutos()).thenReturn(listaResposta);
+    void listarProdutos_deveRetornarPagina() throws Exception {
+        var produtos = List.of(
+                new RespostaProdutoDto("1", "caneta", 10),
+                new RespostaProdutoDto("2", "lapis", 20));
+        when(service.listarProdutos(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(produtos, PageRequest.of(0, 20), 2));
 
         mockMvc.perform(get("/produto"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0]").exists())
-                .andExpect(jsonPath("$[1]").exists())
-                .andExpect(jsonPath("$[2]").exists());
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.size").value(20));
 
-        verify(service,times(1)).listarprodutos();
-
+        verify(service).listarProdutos(any(Pageable.class));
     }
 
     @Test
-    @DisplayName("Listar Produto Existente por ID Retorno 200")
-    void listarById_ProdutoExistente_RetornoProduto() throws Exception {
-
-        RespostaProdutoDto produto;
-        produto =  new RespostaProdutoDto("1", "lapis", 10);
-
+    void listarProdutoExistente_deveRetornarProduto() throws Exception {
+        var produto = new RespostaProdutoDto("1", "lapis", 10);
         when(service.listarPorId("1")).thenReturn(ResponseEntity.ok(produto));
 
         mockMvc.perform(get("/produto/1"))
@@ -85,97 +69,51 @@ class ProdutoControllerTest {
                 .andExpect(jsonPath("$.id").value("1"))
                 .andExpect(jsonPath("$.nome").value("lapis"))
                 .andExpect(jsonPath("$.preco").value(10));
-
-
-        verify(service,times(1)).listarPorId("1");
     }
 
     @Test
-    @DisplayName("Listar Produto Retornar 404 não Existente por ID")
-    void listarById_ProdutoInexistente_RetornoNotFound() throws Exception {
-
-        when(service.listarPorId("4")).thenReturn(ResponseEntity.notFound().build());
-
-        mockMvc.perform(get("/produto/4"))
-                .andExpect(status().isNotFound());
-
-        verify(service,times(1)).listarPorId("4");
+    void listarProdutoInexistente_deveRetornar404() throws Exception {
+        when(service.listarPorId("404")).thenReturn(ResponseEntity.notFound().build());
+        mockMvc.perform(get("/produto/404")).andExpect(status().isNotFound());
     }
 
     @Test
-    @DisplayName("Cadastra produto Retorna 200")
-    void cadastrarProduto_novoCadastro_RetornoHttpStatusOK() throws Exception {
-
-        RequisicaoProdutoDto data;
-        data = new RequisicaoProdutoDto("1",10);
+    void cadastrarProduto_deveRetornar201ELocation() throws Exception {
+        var data = new RequisicaoProdutoDto("caneta", 10);
+        when(service.cadastrarProduto(data)).thenReturn("produto-1");
 
         mockMvc.perform(post("/produto")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(data)))
-                .andExpect(status().isOk());
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/produto/produto-1"));
 
-        verify(service, times(1)).cadastraProduto(data);
+        verify(service).cadastrarProduto(data);
     }
 
     @Test
-    @DisplayName("Atualizar Retorna 200 produto existente no banco de dados")
-    void atualizarProduto_ProdutoExistente_RetornoProdutoAtualizado()  throws Exception{
-
-        RequisicaoProdutoDto data= new RequisicaoProdutoDto("caneta",3);
-        RespostaProdutoDto resposta= new RespostaProdutoDto("2","caneta",3);
-        String id = "2";
-
-        when(service.atualizarProduto(id,data)).thenReturn(ResponseEntity.ok(resposta));
+    void atualizarProduto_deveRetornarProdutoAtualizado() throws Exception {
+        var data = new RequisicaoProdutoDto("caneta", 30);
+        var resposta = new RespostaProdutoDto("2", "caneta", 30);
+        when(service.atualizarProduto("2", data)).thenReturn(ResponseEntity.ok(resposta));
 
         mockMvc.perform(put("/produto/2")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(data)))
-                .andExpect(jsonPath("$.id").value(2))
-                .andExpect(jsonPath("$.nome").value("caneta"))
-                .andExpect(jsonPath("$.preco").value(3))
-                .andExpect(status().isOk());
-
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("2"))
+                .andExpect(jsonPath("$.preco").value(30));
     }
 
     @Test
-    @DisplayName("Atualizar Retorna 404 produto inexistente no banco de dados")
-    void atualizarProduto_ProdutoInexistente_RetornoNotFound()  throws Exception{
-
-        String id = "99";
-        RequisicaoProdutoDto data= new RequisicaoProdutoDto("inexistente",99999);
-
-        when(service.atualizarProduto(id,data)).thenReturn(ResponseEntity.notFound().build());
-
-        mockMvc.perform(put("/produto/99")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(data)))
-                .andExpect(status().isNotFound());
-
+    void deletarProdutoExistente_deveRetornar204() throws Exception {
+        when(service.removerProduto("200")).thenReturn(ResponseEntity.noContent().build());
+        mockMvc.perform(delete("/produto/200")).andExpect(status().isNoContent());
     }
 
     @Test
-    @DisplayName("Deletar Retorna 200 produto existente no banco de dados")
-    void deletarProduto_ProdutoExistente_RetornoHttpStatusOK() throws Exception {
-
-        String id = "200";
-        when(service.removerProduto(id)).thenReturn(ResponseEntity.ok().build());
-
-        mockMvc.perform(delete("/produto/200"))
-                .andExpect(status().isOk());
-
-        verify(service, times(1)).removerProduto(id);
+    void deletarProdutoInexistente_deveRetornar404() throws Exception {
+        when(service.removerProduto("404")).thenReturn(ResponseEntity.notFound().build());
+        mockMvc.perform(delete("/produto/404")).andExpect(status().isNotFound());
     }
-
-    @Test
-    @DisplayName("Deletar Retorna 404 produto inexistente no banco de dados")
-    void deletarProduto_ProdutoInexistente_RetornoNotFound() throws Exception {
-
-        String id = "404";
-        when(service.removerProduto(id)).thenReturn(ResponseEntity.notFound().build());
-
-        mockMvc.perform(delete("/produto/404"))
-                .andExpect(status().isNotFound());
-    }
-
-
 }

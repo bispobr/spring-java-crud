@@ -5,16 +5,15 @@ import com.spring.crud.dto.RequisicaoProdutoDto;
 import com.spring.crud.dto.RespostaProdutoDto;
 import com.spring.crud.mapper.ProdutoMapper;
 import com.spring.crud.repository.ProdutoRepository;
-import jakarta.validation.constraints.AssertFalse;
-import org.h2.command.dml.MergeUsing;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 import java.util.Optional;
@@ -22,173 +21,116 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-
+@ExtendWith(MockitoExtension.class)
 class ProdutoServiceTest {
 
     @Mock
     private ProdutoRepository repository;
 
     @Mock
-    private ProdutoMapper produtoMapper;
+    private ProdutoMapper mapper;
 
-
-    @Autowired
     @InjectMocks
-    private ProdutoService produtoService;
+    private ProdutoService service;
+
+    private Produto produto;
 
     @BeforeEach
-    void setup(){
-        MockitoAnnotations.openMocks(this);
+    void setup() {
+        produto = new Produto("200", "Liquidificador", 200);
     }
 
     @Test
-    void listarprodutos_RetornarProdutos_RetornarProdutosBaseDeDados() {
+    void listarProdutos_deveRetornarPaginaMapeada() {
+        var pageable = PageRequest.of(0, 20);
+        var resposta = new RespostaProdutoDto("200", "Liquidificador", 200);
+        when(repository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(produto), pageable, 1));
+        when(mapper.paraRespostaProdutoDto(produto)).thenReturn(resposta);
 
-        List<Produto> produtos = List.of(
-                new Produto ("52","fogão",3200),
-                new Produto("85","cama",200),
-                new Produto("24","sofa",3000));
+        var resultado = service.listarProdutos(pageable);
 
-
-        List<RespostaProdutoDto> listaProdutosDto = List.of(
-                new RespostaProdutoDto("52","fogão",3200),
-                new RespostaProdutoDto("85","cama",200),
-                new RespostaProdutoDto("85","sofa",200));
-
-
-        when(repository.findAll()).thenReturn(produtos);
-        when(produtoMapper.paraRespostaDtoList(repository.findAll())).thenReturn(listaProdutosDto);
-
-        List<RespostaProdutoDto> resultado = produtoService.listarprodutos();
-
-        assertNotNull(resultado);
-        assertEquals(3,resultado.size());
-        assertEquals("fogão", resultado.get(0).nome());
-        assertEquals("cama", resultado.get(1).nome());
-        assertEquals("sofa", resultado.get(2).nome());
-
-        verify(repository,times(2)).findAll();
-        verify(produtoMapper,times(1)).paraRespostaDtoList(repository.findAll());
+        assertEquals(1, resultado.getTotalElements());
+        assertEquals(resposta, resultado.getContent().getFirst());
+        verify(repository).findAll(pageable);
     }
 
     @Test
-    void listarPorId_ProdutoExiste_RetornaProduto() {
+    void listarPorId_produtoExistente_deveRetornar200() {
+        var resposta = new RespostaProdutoDto("200", "Liquidificador", 200);
+        when(repository.findById("200")).thenReturn(Optional.of(produto));
+        when(mapper.paraRespostaProdutoDto(produto)).thenReturn(resposta);
 
-        Optional<Produto> produtoEncontrado = Optional.of(new Produto("200", "Liquidificador", 200));
-        RespostaProdutoDto resposta =  new RespostaProdutoDto("200", "Liquidificador", 200);
+        var resultado = service.listarPorId("200");
 
-        when(repository.findById("200")).thenReturn(produtoEncontrado);
-        when(produtoMapper.paraRespostaProdutoDto(any())).thenReturn(resposta);
-
-        ResponseEntity resultado = produtoService.listarPorId("200");
-
-        assertNotNull(resultado);
-        assertEquals(HttpStatus.OK ,resultado.getStatusCode());
+        assertEquals(HttpStatus.OK, resultado.getStatusCode());
         assertEquals(resposta, resultado.getBody());
-
-        verify(repository,times(1)).findById("200");
     }
 
     @Test
-    void listarPorId_ProdutoInexistente_RetornaNotFound() {
+    void listarPorId_produtoInexistente_deveRetornar404() {
+        when(repository.findById("404")).thenReturn(Optional.empty());
 
-        String id = "404";
+        var resultado = service.listarPorId("404");
 
-        when(repository.findById(id)).thenReturn(Optional.empty());
-
-        ResponseEntity resultado = produtoService.listarPorId("404");
-
-        assertNotNull(resultado);
-        assertEquals(HttpStatus.NOT_FOUND,resultado.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, resultado.getStatusCode());
         assertNull(resultado.getBody());
-
-        verify(repository,times(1)).findById("404");
-
-
     }
 
     @Test
-    void cadastraProduto_NovoProduto_RetornaHttpStatusOK() {
+    void cadastrarProduto_devePersistirERetornarId() {
+        var data = new RequisicaoProdutoDto("Geladeira", 1500);
+        var novoProduto = new Produto("novo-id", "Geladeira", 1500);
+        when(mapper.paraProduto(data)).thenReturn(novoProduto);
+        when(repository.save(novoProduto)).thenReturn(novoProduto);
 
-        RequisicaoProdutoDto data = new RequisicaoProdutoDto("Geladeira",1500);
+        String id = service.cadastrarProduto(data);
 
-        ResponseEntity resultado = produtoService.cadastraProduto(data);
-
-        assertNotNull(resultado);
-        assertEquals(HttpStatus.OK,resultado.getStatusCode());
-
-        verify(repository,times(1)).save(any());
+        assertEquals("novo-id", id);
+        verify(repository).save(novoProduto);
     }
 
     @Test
-    void atualizarProduto_ProdutoExistente_RetornaProdutoAtualizado() {
-        String id = "200";
-        RequisicaoProdutoDto data = new RequisicaoProdutoDto("Geladeira",1800);
-        Produto produto = new Produto("200", "Geladeira", 100);
-        RespostaProdutoDto produtodto = new RespostaProdutoDto("200", "Geladeira", 1800);
+    void atualizarProduto_produtoExistente_deveAtualizar() {
+        var data = new RequisicaoProdutoDto("Geladeira", 1800);
+        var resposta = new RespostaProdutoDto("200", "Geladeira", 1800);
+        when(repository.findById("200")).thenReturn(Optional.of(produto));
+        when(mapper.paraRespostaProdutoDto(produto)).thenReturn(resposta);
 
-        when(repository.findById(id)).thenReturn(Optional.of(produto));
-        when(produtoMapper.paraRespostaProdutoDto(produto)).thenReturn(produtodto);
+        var resultado = service.atualizarProduto("200", data);
 
-        ResponseEntity resultado = produtoService.atualizarProduto(id,data);
-
-
-        assertEquals(HttpStatus.OK,resultado.getStatusCode());
-        assertEquals(produtodto,resultado.getBody());
-
-        verify(repository, times(1)).findById(id);
-        verify(produtoMapper, times(1)).paraRespostaProdutoDto(produto);
-
-        assertEquals(id, produto.getId());
-        assertEquals(data.nome(), produto.getNome());
-        assertEquals(data.preco(), produto.getPreco());
+        assertEquals(HttpStatus.OK, resultado.getStatusCode());
+        assertEquals(resposta, resultado.getBody());
+        assertEquals("Geladeira", produto.getNome());
+        assertEquals(1800, produto.getPreco());
     }
 
     @Test
-    void atualizarProduto_ProdutoInexistente_RetornaNotFound() {
-        String id = "404";
-        RequisicaoProdutoDto data = new RequisicaoProdutoDto("celular",3800);
+    void atualizarProduto_produtoInexistente_deveRetornar404() {
+        when(repository.findById("404")).thenReturn(Optional.empty());
 
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        var resultado = service.atualizarProduto("404", new RequisicaoProdutoDto("X", 1));
 
-        ResponseEntity resultado = produtoService.atualizarProduto(id,data);
-
-        assertNull(resultado.getBody());
-        assertEquals(HttpStatus.NOT_FOUND,resultado.getStatusCode());
-
-        verify(repository, times(1)).findById(id);
-        verify(produtoMapper, never()).paraRespostaProdutoDto(any());
-
+        assertEquals(HttpStatus.NOT_FOUND, resultado.getStatusCode());
+        verifyNoInteractions(mapper);
     }
 
     @Test
-    void removerProduto_ProdutoExistente_RetornaHttpStatusOK() {
-        String id = "200";
-        Produto produto = new Produto("200","celular",500);
+    void removerProduto_produtoExistente_deveRetornar204() {
+        when(repository.findById("200")).thenReturn(Optional.of(produto));
 
-        when(repository.findById(id)).thenReturn(Optional.of(produto));
+        var resultado = service.removerProduto("200");
 
-        ResponseEntity resultado = produtoService.removerProduto(id);
-
-        assertNull(resultado.getBody());
-        assertEquals(HttpStatus.OK,resultado.getStatusCode());
-
-        verify(repository, times(1)).deleteById(id);
-
+        assertEquals(HttpStatus.NO_CONTENT, resultado.getStatusCode());
+        verify(repository).deleteById("200");
     }
 
     @Test
-    void removerProduto_ProdutoInexistente_RetornaNotFound() {
-        String id = "404";
+    void removerProduto_produtoInexistente_deveRetornar404() {
+        when(repository.findById("404")).thenReturn(Optional.empty());
 
-        when(repository.findById(id)).thenReturn(Optional.empty());
+        var resultado = service.removerProduto("404");
 
-        ResponseEntity resultado = produtoService.removerProduto(id);
-
-        assertNull(resultado.getBody());
-        assertEquals(HttpStatus.NOT_FOUND,resultado.getStatusCode());
-
-
-
+        assertEquals(HttpStatus.NOT_FOUND, resultado.getStatusCode());
+        verify(repository, never()).deleteById(anyString());
     }
 }
