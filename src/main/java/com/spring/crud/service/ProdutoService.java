@@ -7,84 +7,73 @@ import com.spring.crud.mapper.ProdutoMapper;
 import com.spring.crud.repository.ProdutoRepository;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Optional;
 
 @Slf4j
 @Service
 public class ProdutoService {
-    @Autowired
-    ProdutoRepository repository;
 
-    @Autowired
-    ProdutoMapper mapper;
+    private final ProdutoRepository repository;
+    private final ProdutoMapper mapper;
 
+    public ProdutoService(ProdutoRepository repository, ProdutoMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
 
-
-    public List<RespostaProdutoDto> listarprodutos(){
-        log.info("Listagem de todos os produtos Bem sucedida");
-        return  mapper.paraRespostaDtoList(repository.findAll());
-
+    public Page<RespostaProdutoDto> listarProdutos(Pageable pageable) {
+        log.info("Listagem paginada de produtos solicitada");
+        return repository.findAll(pageable).map(mapper::paraRespostaProdutoDto);
     }
 
     @Cacheable(value = "produto", key = "#id")
-    public ResponseEntity listarPorId(String id){
-        Optional<Produto> produtoEncontrado= repository.findById(id);
-        if (produtoEncontrado.isPresent()){
-            Produto produto = produtoEncontrado.get();
-            log.info("Produto encontrado");
-            return ResponseEntity.ok(mapper.paraRespostaProdutoDto(produto));
-        } else {
-            log.info("Produto não encontrado");
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<RespostaProdutoDto> listarPorId(String id) {
+        Optional<Produto> produtoEncontrado = repository.findById(id);
+        return produtoEncontrado
+                .map(produto -> ResponseEntity.ok(mapper.paraRespostaProdutoDto(produto)))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-
-    public ResponseEntity cadastraProduto(RequisicaoProdutoDto data){
-        Produto Produto = mapper.paraProduto(data);
-        repository.save(Produto);
-        log.info("Novo produto: " +data.nome() +" cadastrado com sucesso");
-        return ResponseEntity.ok().build();
+    @Transactional
+    public String cadastrarProduto(RequisicaoProdutoDto data) {
+        Produto produto = mapper.paraProduto(data);
+        Produto salvo = repository.save(produto);
+        log.info("Novo produto cadastrado com sucesso");
+        return salvo.getId();
     }
 
     @Transactional
     @CachePut(value = "produto", key = "#id")
-    public  ResponseEntity atualizarProduto(String id,RequisicaoProdutoDto data){
+    public ResponseEntity<RespostaProdutoDto> atualizarProduto(String id, RequisicaoProdutoDto data) {
         Optional<Produto> optionalProduto = repository.findById(id);
-        if (optionalProduto.isPresent()) {
-            Produto produto = optionalProduto.get();
-            produto.setNome(data.nome());
-            produto.setPreco(data.preco());
-            produto.setId(id);
-            log.info("Produto: " +data.nome() +" atualizado com sucesso");
-            return ResponseEntity.ok(mapper.paraRespostaProdutoDto(produto));
-        } else {
-            log.info("Produto: " +data.nome() +" Não encontrado na base de dados");
+        if (optionalProduto.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-    }
 
+        Produto produto = optionalProduto.get();
+        produto.setNome(data.nome());
+        produto.setPreco(data.preco());
+        log.info("Produto atualizado com sucesso");
+        return ResponseEntity.ok(mapper.paraRespostaProdutoDto(produto));
+    }
 
     @Transactional
     @CacheEvict(value = "produto", key = "#id")
-    public  ResponseEntity removerProduto(String id){
-        Optional<Produto> optionalProduto = repository.findById(id);
-        if (optionalProduto.isPresent()) {
-            Produto produto = optionalProduto.get();
-            repository.deleteById(produto.getId());
-            log.info("Produto:  removido com sucesso");
-            return ResponseEntity.ok().build();
-        } else {
-            log.info("Produto id: " + id  +" Não encontrado no banco de dados");
+    public ResponseEntity<Void> removerProduto(String id) {
+        if (repository.findById(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
+
+        repository.deleteById(id);
+        log.info("Produto removido com sucesso");
+        return ResponseEntity.noContent().build();
     }
 }
