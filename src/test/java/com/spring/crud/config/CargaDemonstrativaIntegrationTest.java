@@ -41,10 +41,13 @@ class CargaDemonstrativaIntegrationTest {
     @Test
     @Transactional
     void devePreservarProdutoPreexistenteSemSobrescreverSeusAtributos() {
-        repository.deleteAll();
-        Produto notebookExistente = repository.save(
-                new Produto(null, "Notebook", 9876)
-        );
+        Produto notebookExistente = repository.findAll().stream()
+                .filter(produto -> "Notebook".equals(produto.getNome()))
+                .findFirst()
+                .orElseThrow();
+
+        notebookExistente.setPreco(9876);
+        repository.save(notebookExistente);
 
         cargaDemonstrativa.run();
 
