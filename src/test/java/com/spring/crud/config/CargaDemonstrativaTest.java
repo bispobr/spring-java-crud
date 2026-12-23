@@ -30,10 +30,12 @@ class CargaDemonstrativaTest {
 
         when(repository.existsByNome(anyString()))
                 .thenAnswer(invocation -> nomesExistentes.contains(invocation.getArgument(0)));
+        List<String> nomesEnviadosParaSaveAll = new ArrayList<>();
         when(repository.saveAll(anyIterable())).thenAnswer(invocation -> {
             Iterable<Produto> produtos = invocation.getArgument(0);
             List<Produto> salvos = new ArrayList<>();
             produtos.forEach(produto -> {
+                nomesEnviadosParaSaveAll.add(produto.getNome());
                 nomesExistentes.add(produto.getNome());
                 salvos.add(produto);
             });
@@ -48,5 +50,12 @@ class CargaDemonstrativaTest {
         verify(repository, times(10)).existsByNome(anyString());
         verify(repository, times(1)).saveAll(anyIterable());
         assertEquals(5, nomesExistentes.size());
+        assertEquals(List.of(
+                "Mouse sem fio",
+                "Teclado mecânico",
+                "Monitor 24 polegadas",
+                "Headset USB"
+        ), nomesEnviadosParaSaveAll);
+        assertEquals(4, nomesEnviadosParaSaveAll.size());
     }
 }
