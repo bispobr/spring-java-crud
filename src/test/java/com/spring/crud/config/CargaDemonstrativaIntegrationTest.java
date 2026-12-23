@@ -1,5 +1,6 @@
 package com.spring.crud.config;
 
+import com.spring.crud.domain.Produto;
 import com.spring.crud.repository.ProdutoRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
