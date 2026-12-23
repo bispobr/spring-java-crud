@@ -39,4 +39,13 @@ class CargaDemonstrativaProfileTest {
                 .run(context -> assertThat(context)
                         .doesNotHaveBean(CargaDemonstrativa.class));
     }
+
+    @Test
+    void naoDeveRegistrarCargaQuandoPerfilProductionEstiverAtivo() {
+        contextRunner
+                .withInitializer(context ->
+                        context.getEnvironment().setActiveProfiles("demo", "production"))
+                .run(context -> assertThat(context)
+                        .doesNotHaveBean(CargaDemonstrativa.class));
+    }
 }
