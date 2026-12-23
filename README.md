@@ -2,6 +2,11 @@
 
 API REST para cadastro, consulta, atualização e exclusão de produtos, desenvolvida com Java 21 e Spring Boot.
 
+[![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.3-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-supported-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+
 ## Tecnologias
 
 Java 21, Spring Boot 3.4.3, Spring Web, Spring Data JPA, Bean Validation, PostgreSQL, Flyway, Actuator, Springdoc OpenAPI, Maven, Docker Compose, JUnit, Mockito e Testcontainers.
