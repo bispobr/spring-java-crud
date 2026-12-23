@@ -27,6 +27,12 @@ Empacote e inicie os serviços:
 
 O Compose aguarda o healthcheck do PostgreSQL antes de iniciar a aplicação. A API ficará disponível em http://localhost:8080.
 
+Por padrão, a aplicação inicia sem inserir dados demonstrativos. Para habilitar explicitamente a carga fictícia no ambiente local:
+
+    SPRING_PROFILES_ACTIVE=demo docker compose up --build
+
+O perfil `demo` insere cinco produtos de exemplo e evita reinseri-los em inicializações posteriores enquanto seus nomes permanecerem cadastrados. A carga não é ativada sem o perfil e é desabilitada quando `prod` ou `production` estiver ativo. Não habilite o perfil `demo` em ambientes de produção.
+
 Para encerrar:
 
     docker compose down
@@ -37,9 +43,13 @@ Os dados permanecem no volume nomeado. Use docker compose down -v somente quando
 
 Configure as variáveis de ambiente DB_URL, DB_USERNAME e DB_PASSWORD. A URL padrão é jdbc:postgresql://localhost:5432/produto; o usuário padrão é postgres e a senha deve ser definida no ambiente.
 
-Execute:
+Execute normalmente, sem carga demonstrativa:
 
     ./mvnw spring-boot:run
+
+Para iniciar com os cinco produtos fictícios de demonstração, habilite explicitamente o perfil `demo`:
+
+    SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
 
 O schema é gerenciado pelo Flyway durante a inicialização.
 

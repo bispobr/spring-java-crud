@@ -10,6 +10,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-produto}
       DB_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     networks:
       - app-network
 
