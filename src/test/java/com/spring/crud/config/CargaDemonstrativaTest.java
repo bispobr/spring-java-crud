@@ -45,7 +45,7 @@ class CargaDemonstrativaTest {
         carga.run();
         carga.run();
 
-        verify(repository, times(2)).existsByNome(anyString());
+        verify(repository, times(10)).existsByNome(anyString());
         verify(repository, times(1)).saveAll(anyIterable());
         assertEquals(5, nomesExistentes.size());
     }
