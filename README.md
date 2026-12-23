@@ -108,7 +108,7 @@ A suíte inclui o teste `ProdutoPostgresIntegrationTest`, que utiliza Testcontai
 
     ./mvnw -Dtest=ProdutoPostgresIntegrationTest test
 
-Na validação formal registrada para este repositório, `clean verify` concluiu com `BUILD SUCCESS` e 20 testes sem falhas, erros ou ignorados. A validação complementar da carga demonstrativa executou separadamente 27 testes com H2 em memória, também sem falhas, erros ou ignorados. Essa execução complementar excluiu `ProdutoPostgresIntegrationTest`; portanto, não representa validação do Testcontainers. A persistência PostgreSQL foi verificada separadamente por meio do Docker Compose, incluindo recuperação dos mesmos dados após reinicialização dos containers.
+Na validação formal registrada para este repositório, `clean verify` concluiu com `BUILD SUCCESS` e 20 testes sem falhas, erros ou ignorados; Testcontainers foi explicitamente mantido fora do escopo executado. A validação complementar da carga demonstrativa executou separadamente 27 testes com H2 em memória, também sem falhas, erros ou ignorados. Essa execução complementar excluiu `ProdutoPostgresIntegrationTest`; portanto, também não representa validação do Testcontainers. A persistência PostgreSQL foi verificada separadamente por meio do Docker Compose, incluindo recuperação dos mesmos dados após reinicialização dos containers.
 
 ## Estrutura
 
